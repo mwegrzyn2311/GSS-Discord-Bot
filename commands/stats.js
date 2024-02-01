@@ -44,15 +44,8 @@ module.exports = {
                 .setName("rok")
                 .setDescription("statsy z roku")
                 .setRequired(false)
-                .addChoices([
-                    ["2019", 2019],
-                    ["2020", 2020],
-                    ["2021", 2021],
-                    ["2022", 2022],
-                    ["2023", 2023]
-                ])
                 .setMinValue(2018)
-                .setMaxValue(2030)
+                .setMaxValue(2100)
         )
         .addNumberOption(
             new SlashCommandNumberOption()
