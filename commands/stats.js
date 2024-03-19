@@ -9,6 +9,7 @@ const sort_predicate_map = new Map([
     ["fragments", (a, b) => b.fragments - a.fragments],
     ["date", (a, b) => b.newestTimestamp - a.newestTimestamp]
 ])
+const INVALID_DATE_STR = "Invalid Date";
 
 /**
  * @param sortby - string - which property to sort by
@@ -72,6 +73,24 @@ module.exports = {
                 .setDescription("Gdy brak lub false, sortuje malejąco, w przeciwnym razie rosnąco")
                 .setRequired(false)
         )
+        .addStringOption(
+            new SlashCommandStringOption()
+                .setName("od")
+                .setDescription("Od kiedy [włącznie] statystyki (YYYY-MM-DD)")
+                .setRequired(false)
+        )
+        .addStringOption(
+            new SlashCommandStringOption()
+                .setName("do")
+                .setDescription("do kiedy [włącznie] statystyki (YYYY-MM-DD)")
+                .setRequired(false)
+        )
+        .addBooleanOption(
+            new SlashCommandBooleanOption()
+                .setName("bez_nieaktywnych")
+                .setDescription("Nie uwzględniaj w wynikach osób z rangą \"Nieaktywny\"")
+                .setRequired(false)
+        )
         .setDefaultPermission(false),
     async execute(interaction, client, guild) {
         await interaction.deferReply({ephemeral: false})
@@ -86,6 +105,21 @@ module.exports = {
         const filter_year = interaction.options.getNumber("rok");
         const filter_month = interaction.options.getNumber("miesiąc");
 
+        const start_date_str = interaction.options.getString("od");
+        const end_date_str = interaction.options.getString("do");
+        const start_date = start_date_str ? new Date(start_date_str) : undefined
+        const end_date = end_date_str ? new Date(end_date_str) : undefined
+
+        if (start_date == INVALID_DATE_STR || end_date == INVALID_DATE_STR) {
+            await interaction.editReply({
+                content: "Zły format daty. Proszę podać daty w formacie YYYY-MM-DD",
+                ephemeral: false
+            });
+            return;
+        }
+
+        const filter_out_inactive = interaction.options.getBoolean("bez_nieaktywnych");
+
         let sortby = interaction.options.getString("sortby");
         if (!sortby) {
             sortby = "fragments";
@@ -94,18 +128,19 @@ module.exports = {
         // If sort_asc if missing it should still default to false which is desired behavior
         let sort_asc = interaction.options.getBoolean("sort_asc")
 
-        let filter_users;
-        const should_filter = filter_role || filter_user;
+        let filter_users = all_users;
+        const should_filter = filter_role || filter_user || filter_out_inactive;
 
-        if (should_filter) {
-            filter_users = all_users;
-        }
         if (filter_role) {
             filter_users = filter_users.filter(member => member.roles.cache.some(role => role === filter_role));
         }
         if (filter_user) {
             filter_users = filter_users.filter(member => member.user.id === filter_user.id);
         }
+        if (filter_out_inactive) {
+            filter_users = filter_users.filter(member => !member.roles.cache.some(role => role.name === "Nieaktywni"))
+        }
+        console.log(filter_users);
 
         const channel = client.channels.cache
             .find((v, k) => v.name === "pliki-tłumaczeń");
@@ -121,10 +156,10 @@ module.exports = {
                 return map;
             }, {});
 
-        const translate_file_objects = (await getAllMsgsFromChannel(channel, filter_year, filter_month))
+        const translate_file_objects = (await getAllMsgsFromChannel(channel, filter_year, filter_month, start_date))
             .filter(v => v.attachments.size > 0)
             .filter(v => (!should_filter || filter_users.has(v.author.id)))
-            .filter(v => should_not_be_filtered_out_by_time(v.createdTimestamp, filter_month, filter_year))
+            .filter(v => should_not_be_filtered_out_by_time(v.createdTimestamp, filter_month, filter_year, start_date, end_date))
             .map((v, k) => new Object({
                 content: v.content,
                 sender: v.author,
@@ -221,12 +256,14 @@ module.exports = {
 }
 
 // TODO: Check why one too many request is being sent (2 for like 50 msgs)
-async function getAllMsgsFromChannel(channel, filter_year, filter_month) {
+async function getAllMsgsFromChannel(channel, filter_year, filter_month, from_date) {
     const sum_messages = [];
     let last_id;
 
     let oldest_timestamp = undefined;
-    if(filter_year) {
+    if (from_date) {
+        oldest_timestamp = from_date.getTime()
+    } else if(filter_year) {
         let oldest_month = filter_month ? filter_month : 0;
         let date = new Date(filter_year, oldest_month, 0, 0, 0, 0, 0);
         oldest_timestamp = date.getTime();
@@ -316,11 +353,17 @@ function getDisplayRoleString(roles) {
 }
 
 // TODO: Find a better name
-function should_not_be_filtered_out_by_time(timestamp, filter_month, filter_year) {
+function should_not_be_filtered_out_by_time(timestamp, filter_month, filter_year, from_date, to_date) {
+    // filter out timestamps out of daterange bounds
+    if ((to_date && timestamp > to_date.getTime()) || (from_date && timestamp < from_date)) {
+        return false;
+    } 
     const date = new Date(timestamp);
+    // filter out timestamps from another month
     if((filter_month === 0 || filter_month) && date.getMonth() !== filter_month) {
         return false;
     }
+    // filter out timestamps from another year
     return !(filter_year && date.getFullYear() !== filter_year);
 
 }
