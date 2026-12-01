@@ -1,21 +1,17 @@
 const {getEpNameFromFilenameAndCurrEpisodes} = require("./filename_utils");
 const {getFragmentNumsFromFilename} = require("./filename_utils");
 const {getEpNumberFromReaction} = require("./reaction_utils");
-const {numberReactionsRegexp} = require("./commons");
+const {numberReactionsRegexp, parseTodoMessage} = require("./commons");
 const {reactionToNumberMap} = require("./commons");
 const {MessageAttachment} = require("discord.js");
 const fetch = require("node-fetch-commonjs");
 
 function onTodoMessage(recentEpisodes, todoMsg) {
-    const epNameWrapperArr = (todoMsg.content.match(/@everyone \*\*.+\*\*/g) || []);
-    if (epNameWrapperArr.length <= 0) {
+    const parsedTodo = parseTodoMessage(todoMsg.content);
+    if (!parsedTodo) {
         console.log("Wrong todo message format: " + todoMsg.content);
     } else {
-        const epNameAndNumStr = epNameWrapperArr[0].split("@everyone ")[1];
-
-        const nameAndNumArr = epNameAndNumStr.substring(2, epNameAndNumStr.length - 2).split(" #");
-        const epName = nameAndNumArr[0];
-        const epNum = nameAndNumArr[1];
+        const {epName, epNum, code} = parsedTodo;
 
         // TODO: Check if numbers are all from 1 to x and in order
 
@@ -63,6 +59,7 @@ function onTodoMessage(recentEpisodes, todoMsg) {
         recentEpisodes.set(epName + "_" + epNum, {
             name: epName,
             epNumber: epNum,
+            code: code,
             allFragments: fragmentsMap,
             completed: false,
             hurryUpTimeout: undefined,
@@ -71,15 +68,11 @@ function onTodoMessage(recentEpisodes, todoMsg) {
 }
 
 function onNewReaction(recentEpisodes, messageReaction, users) {
-    const epNameWrapperArr = (messageReaction.message.content.match(/@everyone \*\*.+\*\*/g) || []);
-    if (epNameWrapperArr.length <= 0) {
+    const parsedTodo = parseTodoMessage(messageReaction.message.content);
+    if (!parsedTodo) {
         console.log("Wrong todo message format: " + messageReaction.message.content);
     } else {
-        const epNameAndNumStr = epNameWrapperArr[0].split("@everyone ")[1];
-
-        const nameAndNumArr = epNameAndNumStr.substring(2, epNameAndNumStr.length - 2).split(" #");
-        const epName = nameAndNumArr[0];
-        const epNum = nameAndNumArr[1];
+        const {epName, epNum} = parsedTodo;
         const fragmentsMap = recentEpisodes.get(`${epName}_${epNum}`).allFragments;
 
         const reactionNumber = getEpNumberFromReaction(messageReaction);
@@ -102,7 +95,7 @@ function onTranslationMessage(recentEpisodes, translationMsg) {
 
     translationMsg.attachments
         .forEach((att, att_id) => {
-            const epName = getEpNameFromFilenameAndCurrEpisodes(att.name, Array.from(recentEpisodes.keys()));
+            const epName = getEpNameFromFilenameAndCurrEpisodes(att.name, recentEpisodes);
             if (epName !== "") {
                 // TODO: handle recentEpisodes undefined and add console.log
                 const episode = recentEpisodes.get(epName)
@@ -152,7 +145,7 @@ function mergeAttachmentsToBotChannel(recentEpisodes, epName, translationMsgs, b
         .filter(attMap => attMap.size > 0)
         .map(attMap => Array.from(attMap.values()))
         .flat()
-        .filter(att => getEpNameFromFilenameAndCurrEpisodes(att.name, Array.from(recentEpisodes.keys())) === epName)
+        .filter(att => getEpNameFromFilenameAndCurrEpisodes(att.name, recentEpisodes) === epName)
         .sort((att1, att2) => getFragmentNumsFromFilename(att1.name)[0] - getFragmentNumsFromFilename(att2.name)[0])
         .map(att => fetch(att.attachment)
             .then(res => res.text())
