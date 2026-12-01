@@ -9,7 +9,7 @@ function epNameToPossibleFilenames(epName) {
     res.push(firstLetters);
     const firstLettersIgnoreLowercase = wordsFromEpName
         .map(word => word[0])
-        .filter(wordLetter => wordLetter.toLowerCase() !== wordLetter)
+        .filter(wordLetter => wordLetter && wordLetter.toLowerCase() !== wordLetter)
         .join('')
     res.push(firstLettersIgnoreLowercase);
     const wordSubsets = wordsFromEpName
@@ -22,7 +22,7 @@ function epNameToPossibleFilenames(epName) {
     const IGNORED_FILENAMES = ["the", "a", "an", "of", "ofthe"];
     const wordSubsetsConcatted = wordSubsets
         .map(wordSubset => wordSubset.join(''))
-        .filter(name => !IGNORED_FILENAMES.includes(name.toLowerCase()));
+        .filter(name => name && !IGNORED_FILENAMES.includes(name.toLowerCase()));
     res = res.concat(wordSubsetsConcatted);
     return res;
 }

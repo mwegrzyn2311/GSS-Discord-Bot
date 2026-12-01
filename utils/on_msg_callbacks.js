@@ -111,14 +111,19 @@ function onTranslationMessage(recentEpisodes, translationMsg) {
                     if (episode.allFragments) {
                         for (let fragNum of fragmentNums) {
                             const fragment = episode.allFragments.get(fragNum);
-                            // TODO: Currently when one person finished, it is marked as finished. It should check if all assignees finished, maybe?
-                            fragment.finished = true;
-                            // TODO: Implement
-                            //clearTimeout(fragment.hurryUpTimeoutPerUser);
-                            // FIXME: Could be implemented better if we force up to one attachment per msg
-                            if (markEpisodeAsFinishedIfApplicable(episode)) {
-                                episodeCompletedName = epName;
+                            if (fragment) {
+                                // TODO: Currently when one person finished, it is marked as finished. It should check if all assignees finished, maybe?
+                                fragment.finished = true;
+                                // TODO: Implement
+                                //clearTimeout(fragment.hurryUpTimeoutPerUser);
+                                // FIXME: Could be implemented better if we force up to one attachment per msg
+                                if (markEpisodeAsFinishedIfApplicable(episode)) {
+                                    episodeCompletedName = epName;
+                                }
+                            } else {
+                                console.warn(`Not found fragment with num: ${fragNum} for episode: '${epName}'`);
                             }
+                            
                         }
                     }
                 } else {
