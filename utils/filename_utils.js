@@ -43,7 +43,24 @@ function getFragmentNumsFromFilename(filename) {
 }
 
 
-function getEpNameFromFilenameAndCurrEpisodes(filename, episodes) {
+/**
+ * Finds the key (`<epName>_<epNum>`) of the episode from `recentEpisodes` that the given translation file belongs to.
+ * Returns "" if no episode matches.
+ *
+ * Primary: match by the file code from the #to-do message ("kod pliku"), e.g. `AIN2_cz1.sbv` or `AIN_2_cz1-2.sbv`.
+ * Fallback: match by a name deduced from the episode name (see epNameToPossibleFilenames).
+ *
+ * @param {string} filename
+ * @param {Map<string, {name: string, epNumber: string, code?: string}>} recentEpisodes
+ */
+function getEpNameFromFilenameAndCurrEpisodes(filename, recentEpisodes) {
+    const episodes = [...recentEpisodes];
+    for (let [epKey, episode] of episodes) {
+        if (episode.code && fileMatchesCode(filename, episode.code, parseInt(episode.epNumber))) {
+            return epKey;
+        }
+    }
+
     // FIXME: Because of potential problems with filenames, we ignore digits and dashes - but that should not be a problem as long
     //  as there are no games at the same time like: OsomGejm1 and OsomGejm2 (which is insanely unlikely)
     // TODO: Add doc about how it is, so to speak, calculated
@@ -52,14 +69,24 @@ function getEpNameFromFilenameAndCurrEpisodes(filename, episodes) {
         .split("_")[0]
         .replaceAll(/[-\d]+/g, "")
         .split(".sbv")[0];
-    for (let epNameWithNum of episodes) {
-        const epName = epNameWithNum.substring(0, epNameWithNum.lastIndexOf('_'));
-        const epNum = parseInt(epNameWithNum.substring(epNameWithNum.lastIndexOf('_') + 1, epNameWithNum.length));
-        if (numFromFilename === epNum && epNameToPossibleFilenames(epName).includes(nameFromFilename)) {
-            return epName + "_" + epNum;
+    for (let [epKey, episode] of episodes) {
+        if (numFromFilename === parseInt(episode.epNumber) && epNameToPossibleFilenames(episode.name).includes(nameFromFilename)) {
+            return epKey;
         }
     }
     return "";
+}
+
+/**
+ * Filename has to start with the code (case-insensitive), optionally followed by `_` or `-`, and then the episode number.
+ * The code itself may contain digits (e.g. `G1E`), so the number is read from what follows the code.
+ */
+function fileMatchesCode(filename, code, epNum) {
+    if (!filename.toLowerCase().startsWith(code.toLowerCase())) {
+        return false;
+    }
+    const numMatch = filename.substring(code.length).match(/^[-_]?(\d+)/);
+    return numMatch !== null && parseInt(numMatch[1]) === epNum;
 }
 
 
