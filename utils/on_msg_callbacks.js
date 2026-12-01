@@ -73,7 +73,12 @@ function onNewReaction(recentEpisodes, messageReaction, users) {
         console.log("Wrong todo message format: " + messageReaction.message.content);
     } else {
         const {epName, epNum} = parsedTodo;
-        const fragmentsMap = recentEpisodes.get(`${epName}_${epNum}`).allFragments;
+        const episode = recentEpisodes.get(`${epName}_${epNum}`);
+        if (!episode) {
+            console.log(`Reaction on a todo message for an untracked episode: ${epName}_${epNum}`);
+            return;
+        }
+        const fragmentsMap = episode.allFragments;
 
         const reactionNumber = getEpNumberFromReaction(messageReaction);
         if (reactionNumber >= 0) {
