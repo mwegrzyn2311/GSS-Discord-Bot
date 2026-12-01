@@ -1,6 +1,10 @@
+# Local scripts
+cmdlocal
+
 # Secrets
 .env
 *.env
+ox.config.js
 
 # JetBrains
 .idea

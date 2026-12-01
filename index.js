@@ -22,22 +22,23 @@ const {onTodoMessage} = require("./utils/on_msg_callbacks");
 //    d. Sprawdzanie czy belki nie są zbyt długie
 //    d. (???) Ostrzeganie przed złą nazwą pliku
 //    e. (??? Prawdpodobonie zbyt trudne) Sprawdzanie liczby przecinków na podstawie liczby czasowników
-//       (Tutaj pytanie brzmi też, czy istnieje regex na czasowniki)
-//    f. Sprawdzanie, czy w tekście nie występują popularne rzeczy, które powinny być tłumaczone, a nie są (typu huh -> hę, etc.)
-//    g. Sprawdzanie, czy belka nie jest za długa (hardlock na długość + zależnie od ilości tekstu)
+//       (Tutaj pytanie brzmi czy istnieje regex na czasowniki)
+//    f. Sprawdzanie czy w tekście nie występują rzeczy, które powinny być tłumaczone, a nie są (typu huh -> hę, etc.)
+//    g. Spawdzanie czy belka nie jest za długa hardlock na długość + zależnie od ilości tekstu
 //  4. Poprawić zliczanie fragmentów
 //  DONE | 5. Dodanie dodatkowych statystyk
 //  6. Wszystkie numerki zostały dostarczone - powiadomienie i przycisk do pobrania (aby po zmianie pliku przez kogoś można było pobrać zaktualizowaną wersję)
 //      paczki z połączonymi fragmentami oraz plik .md z bazą na poprawki
 //  DONE | 7. Automatyczne usuwanie z pliki-tłumaczeń plików bez załączników / może ostrzeżenie o złym rozszerzeniu?
 //  SORT OF DONE | 8. Wylistowanie ludzi, którzy nigdy nie zrobili tłumaczenia
-//  9. Znieść constrainty na format pliku w #TO-DO
 
 require('dotenv').config();
 
 const client = new Client({intents: [Intents.FLAGS.GUILDS, Intents.FLAGS.GUILD_MESSAGES, Intents.FLAGS.DIRECT_MESSAGES, Intents.FLAGS.GUILD_MEMBERS, Intents.FLAGS.GUILD_MESSAGE_REACTIONS]});
 client.commands = new Collection();
 const commandFiles = fs.readdirSync(path.join(__dirname, './commands')).filter(file => file.endsWith('.js'));
+
+// https://discord.com/api/oauth2/authorize?client_id=937867687806263346&permissions=330041649232&scope=applications.commands%20bot
 
 // Place your client and guild ids here
 const clientId = process.env.CLIENT_ID;
@@ -147,6 +148,9 @@ client.on('messageCreate', msg => {
                 console.log("attempt to validate");
                 validateSbvFile(sbv_att.url)
             });
+        } else if (msg.content.toLowerCase().includes("co nowego")) {
+            // TODO: Limit it to April Fools only
+            msg.author.send(process.env.APRIL_FOOLS_MSG);
         } else {
             // Handle unknown command
             msg.author.send("Nie wiem co mam z tym zrobić... Zapytaj mnie o coś innego lub wyślij mi plik .sbv do przeanalizowania")
@@ -225,7 +229,7 @@ client.on('interactionCreate', async interaction => {
         await command.execute(interaction, client, guild);
     } catch (error) {
         console.error(error);
-        await interaction.editReply({content: 'There was an error while executing this command!', ephemeral: true});
+        await interaction.reply({content: 'There was an error while executing this command!', ephemeral: true});
     }
 });
 
