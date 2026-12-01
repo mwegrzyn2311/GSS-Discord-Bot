@@ -19,6 +19,8 @@ function onTodoMessage(recentEpisodes, todoMsg) {
 
         const reactionNumbers = todoMsg.content.match(numberReactionsRegexp);
         if (!reactionNumbers) {
+            console.warn("Didn't find reaction messages");
+            return;
             // TODO: Might implement this for other emojis than number emojis one day
         }
         reactionNumbers.forEach(reactionName => {
