@@ -210,6 +210,10 @@ function setTodoChannelName(name) {
 }
 
 client.on('messageReactionAdd', (messageReaction, user) => {
+    // Reactions are reported for every channel the bot sees - only #to-do ones are relevant
+    if (!todoChannel || messageReaction.message.channelId !== todoChannel.id) {
+        return;
+    }
     onNewReaction(recentEpisodes, messageReaction, [user]);
     handleTakenChange();
 });
